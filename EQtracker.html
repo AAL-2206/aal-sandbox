@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1119">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="EQ Journal">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/eq-journal.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/eq-journal-192.png">
+  <title>EQ Journal — Erection Quality Tracker</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #e8f0f6;
+      --muted: #9aabba;
+      --line: #293a48;
+      --paper: #111d29;
+      --canvas: #0a1119;
+      --green: #7ce1b0;
+      --green-soft: #18392e;
+      --red: #ff918a;
+      --red-soft: #3a252a;
+      --accent: #81d1ed;
+      --blue: #8bd7f4;
+      --shadow: 0 16px 42px rgba(0, 0, 0, .22);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 18% 0%, #142532 0, var(--canvas) 48%);
+      color: var(--ink);
+      font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+
+    .shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 38px 0 64px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 32px; }
+    .topbar-actions { display: flex; align-items: center; gap: 14px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      display: grid; width: 42px; height: 42px; place-items: center;
+      border-radius: 14px; background: #172f3c; color: var(--blue);
+    }
+    .brand-mark svg { width: 23px; height: 23px; }
+    .brand-name { font-size: 15px; font-weight: 750; letter-spacing: -.02em; }
+    .brand-caption { color: var(--muted); font-size: 12px; }
+    .privacy { color: var(--muted); font-size: 12px; }
+    .privacy::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px rgba(124, 225, 176, .55); }
+    .pwa-notice { display: none; margin: -14px 0 18px; padding: 10px 12px; border: 1px solid #315267; border-radius: 9px; background: #142a38; color: var(--blue); font-size: 12px; }
+    .pwa-notice.is-visible { display: block; }
+
+    .intro { margin-bottom: 25px; }
+    .eyebrow { color: var(--green); font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 5px 0 4px; font-size: clamp(27px, 4vw, 36px); letter-spacing: -.045em; line-height: 1.15; }
+    .intro p { margin: 0; color: var(--muted); }
+
+    .layout { display: grid; grid-template-columns: minmax(0, 1.14fr) minmax(330px, .86fr); gap: 20px; align-items: start; }
+    .column { display: grid; gap: 20px; min-width: 0; }
+    .panel { min-width: 0; padding: 23px; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(160deg, #14212d, var(--paper) 64%); box-shadow: var(--shadow); }
+    .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 19px; }
+    h2 { margin: 0; font-size: 17px; letter-spacing: -.025em; }
+    .subheading { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+
+    .entry-form { display: grid; gap: 17px; }
+    .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .form-row > label { min-width: 0; }
+    .field-label, legend { display: block; margin-bottom: 7px; color: #bfd0dc; font-size: 12px; font-weight: 700; }
+    input[type="date"], select {
+      display: block; width: 100%; min-width: 0; max-width: 100%; height: 42px; padding: 0 11px; border: 1px solid #334857;
+      border-radius: 9px; background: #0d1822; color: var(--ink); outline: none;
+    }
+    input:focus, select:focus, button:focus-visible { outline: 3px solid rgba(139, 215, 244, .28); outline-offset: 2px; }
+    fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .option {
+      display: flex; align-items: flex-start; gap: 8px; min-width: 0; min-height: 39px; padding: 9px 10px;
+      border: 1px solid var(--line); border-radius: 9px; color: #c1ced8; font-size: 12px;
+      line-height: 1.35; cursor: pointer; transition: background .15s, border-color .15s;
+    }
+    .option span { min-width: 0; overflow-wrap: anywhere; }
+    .option:hover { border-color: #456175; background: #172734; }
+    .option input { flex: 0 0 auto; width: 15px; height: 15px; margin: 1px 0 0; accent-color: var(--green); }
+    .option.negative input { accent-color: var(--red); }
+    .exercise-setting {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px;
+      border: 1px solid var(--line); border-radius: 12px; background: #0e1923;
+    }
+    .exercise-setting .field-label { margin-bottom: 2px; color: var(--ink); }
+    .exercise-help { color: var(--muted); font-size: 11px; }
+    .exercise-switch { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+    .exercise-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .switch-track {
+      display: flex; width: 44px; height: 25px; align-items: center; padding: 3px;
+      border: 1px solid #435766; border-radius: 20px; background: #263744; transition: .18s;
+    }
+    .switch-knob { width: 17px; height: 17px; border-radius: 50%; background: #a9bac6; transition: .18s; }
+    .exercise-switch input:checked + .switch-track { border-color: #469774; background: #174533; }
+    .exercise-switch input:checked + .switch-track .switch-knob { transform: translateX(19px); background: #b7f1d2; }
+    .exercise-switch input:focus-visible + .switch-track { outline: 3px solid rgba(139, 215, 244, .28); outline-offset: 2px; }
+    .exercise-switch input:checked ~ .toggle-state { color: var(--green); }
+    .toggle-state { min-width: 24px; color: var(--muted); font-size: 12px; font-weight: 750; }
+    .score-options { display: flex; gap: 8px; }
+    .score-option { flex: 1; position: relative; }
+    .score-option input { position: absolute; opacity: 0; }
+    .score-option span {
+      display: grid; height: 40px; place-items: center; border: 1px solid var(--line);
+      border-radius: 9px; color: #9eafbc; font-weight: 700; transition: .15s;
+    }
+    .score-option input:checked + span { border-color: #479776; background: #173a30; color: #a7efc9; }
+    .score-option input:focus-visible + span { outline: 3px solid rgba(124, 225, 176, .24); outline-offset: 2px; }
+    .form-actions { display: flex; gap: 9px; align-items: center; }
+    .button {
+      min-height: 40px; padding: 0 15px; border: 1px solid transparent; border-radius: 9px;
+      font-size: 12px; font-weight: 750; transition: .15s;
+    }
+    .button-primary { background: var(--green); color: #0c2118; }
+    .button-primary:hover { background: #99edc2; }
+    .button-secondary { border-color: #334857; background: #14222e; color: #c5d3dd; }
+    .button-secondary:hover { background: #1b2e3b; }
+    .button-danger { border-color: #58363a; background: #231d23; color: #ffaaa4; }
+    .button-danger:hover { background: var(--red-soft); }
+    .form-message { min-height: 18px; margin: -7px 0 0; color: var(--red); font-size: 12px; }
+
+    .entries-list { display: grid; gap: 10px; }
+    .entry-card { padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+    .entry-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .entry-date { font-size: 13px; font-weight: 750; }
+    .entry-period { margin-left: 6px; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .entry-score { display: flex; align-items: center; gap: 5px; margin-top: 5px; color: #59645b; font-size: 11px; }
+    .entry-score strong { color: var(--ink); font-size: 13px; }
+    .entry-exercise { margin-top: 5px; font-size: 11px; font-weight: 650; }
+    .entry-exercise.yes { color: var(--blue); }
+    .entry-exercise.no { color: var(--muted); }
+    .entry-actions { display: flex; gap: 5px; }
+    .text-button { padding: 4px 6px; border: 0; background: transparent; color: #9aabba; font-size: 11px; font-weight: 700; }
+    .text-button:hover { color: var(--blue); text-decoration: underline; }
+    .text-button.delete:hover { color: var(--red); }
+    .tag-group { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+    .tag { padding: 4px 7px; border-radius: 6px; background: var(--green-soft); color: #a7e9c2; font-size: 10px; }
+    .tag.negative { background: var(--red-soft); color: #ffaaa4; }
+    .empty-state { padding: 27px 12px; color: var(--muted); text-align: center; font-size: 12px; }
+
+    .chart-panel { overflow: hidden; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 8px 13px; margin-top: 1px; color: var(--muted); font-size: 10px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .legend-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 3px; background: var(--green); }
+    .legend-dot.red { background: var(--red); }
+    .legend-dot.blue { border-radius: 50%; background: #6bbef0; }
+    .legend-line { flex: 0 0 14px; width: 14px; height: 0; border-top: 2px dashed #9aabba; }
+    .chart-expand-button { flex: 0 0 auto; white-space: nowrap; }
+    body.chart-expanded { overflow: hidden; }
+    body.chart-expanded::before {
+      position: fixed; z-index: 30; inset: 0; content: ""; background: rgba(25, 34, 29, .46);
+    }
+    .chart-panel.is-expanded {
+      position: fixed; z-index: 31; inset: 20px; display: flex; flex-direction: column;
+      overflow: hidden; box-shadow: 0 24px 80px rgba(20, 32, 24, .24);
+    }
+    .chart-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; }
+    .chart-panel.is-expanded .chart-wrap { flex: 1; min-height: 0; overflow: auto; }
+    .chart { display: block; width: 100%; min-width: 360px; height: auto; }
+    .chart-empty { display: grid; min-height: 200px; place-items: center; color: var(--muted); font-size: 12px; text-align: center; }
+    .chart-footnote { margin: 9px 0 0; color: var(--muted); font-size: 11px; }
+    .storage-notice { display: none; margin: 0 0 18px; padding: 10px 12px; border: 1px solid #694246; border-radius: 9px; background: var(--red-soft); color: #ffaaa4; font-size: 12px; }
+
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; }
+      .column { display: contents; }
+      .panel { order: 0; }
+      .chart-panel { order: -1; }
+    }
+    @media (max-width: 480px) {
+      .shell { width: min(100% - 24px, 1120px); padding-top: 23px; }
+      .privacy { max-width: 105px; text-align: right; line-height: 1.35; }
+      .panel { padding: 17px; border-radius: 14px; }
+      .options { grid-template-columns: 1fr; }
+      .form-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      input[type="date"], select { font-size: 16px; }
+      input[type="date"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; }
+      .chart-panel.is-expanded { inset: 8px; padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 17.5 9 12l3.5 3.5L20 7"></path><path d="M15 7h5v5"></path>
+          </svg>
+        </div>
+        <div><div class="brand-name">EQ Journal</div><div class="brand-caption">Your private wellness log</div></div>
+      </div>
+      <div class="topbar-actions">
+        <button id="installAppButton" class="button button-secondary" type="button" hidden>Install app</button>
+        <div class="privacy">Saved only on this device</div>
+      </div>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow">Personal tracker</div>
+      <h1>Your wellness, over time.</h1>
+      <p>Keep a simple record of your morning and evening observations.</p>
+    </section>
+
+    <div id="storageNotice" class="storage-notice" role="alert"></div>
+    <div id="pwaNotice" class="pwa-notice" role="status"></div>
+    <div class="layout">
+      <div class="column">
+        <section class="panel" aria-labelledby="formTitle">
+          <div class="panel-heading">
+            <div><h2 id="formTitle">New entry</h2><p class="subheading">Take a moment to note how you feel.</p></div>
+          </div>
+          <form id="entryForm" class="entry-form">
+            <div class="form-row">
+              <label><span class="field-label">Date</span><input id="entryDate" type="date" required></label>
+              <label><span class="field-label">Time of day</span>
+                <select id="entryPeriod"><option value="Morning">Morning</option><option value="Evening">Evening</option></select>
+              </label>
+            </div>
+            <div class="exercise-setting">
+              <div>
+                <div class="field-label">Pelvic floor exercise</div>
+                <div class="exercise-help">Set once per date</div>
+              </div>
+              <label class="exercise-switch">
+                <input id="exerciseDone" type="checkbox" role="switch" aria-label="Pelvic floor exercise completed today">
+                <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                <span id="exerciseState" class="toggle-state">No</span>
+              </label>
+            </div>
+            <fieldset>
+              <legend>EQ score <span style="font-weight:400;color:#727d75">(1–5)</span></legend>
+              <div id="scoreOptions" class="score-options"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Positive physical indicators</legend>
+              <div id="positiveOptions" class="options"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Negative physical indicators</legend>
+              <div id="negativeOptions" class="options"></div>
+            </fieldset>
+            <p id="formMessage" class="form-message" role="status"></p>
+            <div class="form-actions">
+              <button id="submitButton" class="button button-primary" type="submit">Save entry</button>
+              <button id="cancelButton" class="button button-secondary" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel" aria-labelledby="entriesTitle">
+          <div class="panel-heading">
+            <div><h2 id="entriesTitle">Your entries</h2><p id="entryCount" class="subheading">No entries yet</p></div>
+          </div>
+          <div id="entriesList" class="entries-list"></div>
+        </section>
+      </div>
+
+      <section id="chartPanel" class="panel chart-panel" aria-labelledby="chartTitle">
+        <div class="panel-heading">
+          <div><h2 id="chartTitle">Indicator balance</h2><p class="subheading">Positive and negative indicators by entry</p></div>
+          <button id="expandChartButton" class="button button-secondary chart-expand-button" type="button" aria-expanded="false" aria-controls="chartContainer">Expand chart</button>
+        </div>
+        <div class="chart-legend" aria-label="Chart legend">
+          <span class="legend-item"><span class="legend-dot"></span>Positive PIs</span>
+          <span class="legend-item"><span class="legend-dot red"></span>Negative PIs</span>
+          <span class="legend-item"><span class="legend-dot blue"></span>Exercise completed</span>
+          <span class="legend-item"><span class="legend-line"></span>5-entry forecast</span>
+        </div>
+        <div id="chartContainer" class="chart-wrap"></div>
+        <p id="chartFootnote" class="chart-footnote"></p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "eq-journal-entries-v1";
+      const installAppButton = document.getElementById("installAppButton");
+      let deferredInstallPrompt = null;
+      const positives = [
+        "Larger / fuller flaccid",
+        "Increased erection quality",
+        "Higher libido",
+        "Fuller erection",
+        "More frequent morning erections",
+        "Easier to get an erection"
+      ];
+      const negatives = [
+        "Lower libido",
+        "Fewer or no morning erections",
+        "Difficulty getting an erection",
+        "Difficulty maintaining an erection",
+        "Less firm erection",
+        "Reduced sensitivity"
+      ];
+      const form = document.getElementById("entryForm");
+      const dateInput = document.getElementById("entryDate");
+      const periodInput = document.getElementById("entryPeriod");
+      const exerciseInput = document.getElementById("exerciseDone");
+      const entriesList = document.getElementById("entriesList");
+      const formMessage = document.getElementById("formMessage");
+      const chartPanel = document.getElementById("chartPanel");
+      const expandChartButton = document.getElementById("expandChartButton");
+      let entries = loadEntries();
+      let editingId = null;
+
+      function todayLocal() {
+        const now = new Date();
+        const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 10);
+      }
+
+      function loadEntries() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (!saved) return [];
+          const parsed = JSON.parse(saved);
+          if (!Array.isArray(parsed)) throw new Error("Saved data is not a list.");
+          return parsed.filter(function (entry) {
+            return entry && typeof entry.id === "string" &&
+              typeof entry.date === "string" &&
+              (entry.period === "Morning" || entry.period === "Evening") &&
+              Number.isInteger(entry.score) && entry.score >= 1 && entry.score <= 5 &&
+              Array.isArray(entry.positive) && Array.isArray(entry.negative);
+          });
+        } catch (error) {
+          showStorageError("Saved entries could not be read. Your existing data has not been overwritten. " + error.message);
+          return [];
+        }
+      }
+
+      function saveEntries() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+          document.getElementById("storageNotice").style.display = "none";
+          return true;
+        } catch (error) {
+          showStorageError("Entries could not be saved in this browser. Check available storage and try again. " + error.message);
+          return false;
+        }
+      }
+
+      function showStorageError(message) {
+        const notice = document.getElementById("storageNotice");
+        notice.textContent = message;
+        notice.style.display = "block";
+      }
+
+      function showPwaNotice(message) {
+        const notice = document.getElementById("pwaNotice");
+        notice.textContent = message;
+        notice.classList.add("is-visible");
+      }
+
+      function addCheckboxOptions(containerId, values, group, extraClass) {
+        const container = document.getElementById(containerId);
+        values.forEach(function (value, index) {
+          const label = document.createElement("label");
+          label.className = "option" + (extraClass ? " " + extraClass : "");
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.name = group;
+          input.value = value;
+          input.id = group + "-" + index;
+          const text = document.createElement("span");
+          text.textContent = value;
+          label.append(input, text);
+          container.appendChild(label);
+        });
+      }
+
+      function createScoreOptions() {
+        const container = document.getElementById("scoreOptions");
+        for (let score = 1; score <= 5; score += 1) {
+          const label = document.createElement("label");
+          label.className = "score-option";
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = "score";
+          input.value = String(score);
+          input.required = true;
+          const text = document.createElement("span");
+          text.textContent = String(score);
+          label.append(input, text);
+          container.appendChild(label);
+        }
+      }
+
+      function selectedValues(name) {
+        return Array.from(form.querySelectorAll('input[name="' + name + '"]:checked')).map(function (input) {
+          return input.value;
+        });
+      }
+
+      function setSelectedValues(name, values) {
+        form.querySelectorAll('input[name="' + name + '"]').forEach(function (input) {
+          input.checked = values.includes(input.value);
+        });
+      }
+
+      function exerciseForDate(date) {
+        const entry = entries.find(function (item) {
+          return item.date === date && (item.exercise === "yes" || item.exercise === "no");
+        });
+        return entry ? entry.exercise : "";
+      }
+
+      function setExerciseInputForDate(date) {
+        exerciseInput.checked = exerciseForDate(date) === "yes";
+        document.getElementById("exerciseState").textContent = exerciseInput.checked ? "Yes" : "No";
+      }
+
+      function updateExerciseState() {
+        document.getElementById("exerciseState").textContent = exerciseInput.checked ? "Yes" : "No";
+      }
+
+      function resetForm() {
+        editingId = null;
+        form.reset();
+        dateInput.value = todayLocal();
+        setExerciseInputForDate(dateInput.value);
+        document.getElementById("formTitle").textContent = "New entry";
+        document.getElementById("submitButton").textContent = "Save entry";
+        document.getElementById("cancelButton").hidden = true;
+        formMessage.textContent = "";
+      }
+
+      function formatDate(dateString) {
+        const parts = dateString.split("-").map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(undefined, {
+          weekday: "short", month: "short", day: "numeric", year: "numeric"
+        });
+      }
+
+      function renderEntries() {
+        entriesList.replaceChildren();
+        const sorted = entries.slice().sort(function (a, b) {
+          return b.date.localeCompare(a.date) || (a.period === "Morning" ? -1 : 1);
+        });
+        document.getElementById("entryCount").textContent =
+          entries.length + (entries.length === 1 ? " entry saved" : " entries saved");
+        if (!sorted.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "Your saved entries will appear here.";
+          entriesList.appendChild(empty);
+          return;
+        }
+        sorted.forEach(function (entry) {
+          const card = document.createElement("article");
+          card.className = "entry-card";
+          const top = document.createElement("div");
+          top.className = "entry-top";
+          const details = document.createElement("div");
+          const date = document.createElement("div");
+          date.className = "entry-date";
+          date.textContent = formatDate(entry.date);
+          const period = document.createElement("span");
+          period.className = "entry-period";
+          period.textContent = entry.period;
+          date.appendChild(period);
+          const score = document.createElement("div");
+          score.className = "entry-score";
+          score.append("EQ score", document.createElement("strong"));
+          score.lastChild.textContent = entry.score + " / 5";
+          details.append(date, score);
+          if (entry.exercise === "yes" || entry.exercise === "no") {
+            const exercise = document.createElement("div");
+            exercise.className = "entry-exercise " + entry.exercise;
+            exercise.textContent = "Pelvic floor exercise: " + (entry.exercise === "yes" ? "Yes" : "No");
+            details.appendChild(exercise);
+          }
+
+          const actions = document.createElement("div");
+          actions.className = "entry-actions";
+          const edit = document.createElement("button");
+          edit.type = "button";
+          edit.className = "text-button";
+          edit.textContent = "Edit";
+          edit.setAttribute("aria-label", "Edit entry for " + formatDate(entry.date) + ", " + entry.period);
+          edit.addEventListener("click", function () { beginEdit(entry); });
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "text-button delete";
+          remove.textContent = "Delete";
+          remove.setAttribute("aria-label", "Delete entry for " + formatDate(entry.date) + ", " + entry.period);
+          remove.addEventListener("click", function () { deleteEntry(entry.id); });
+          actions.append(edit, remove);
+          top.append(details, actions);
+          card.appendChild(top);
+
+          const tags = document.createElement("div");
+          tags.className = "tag-group";
+          entry.positive.forEach(function (item) { tags.appendChild(createTag(item, false)); });
+          entry.negative.forEach(function (item) { tags.appendChild(createTag(item, true)); });
+          if (!entry.positive.length && !entry.negative.length) {
+            const none = document.createElement("span");
+            none.className = "subheading";
+            none.textContent = "No indicators selected";
+            tags.appendChild(none);
+          }
+          card.appendChild(tags);
+          entriesList.appendChild(card);
+        });
+      }
+
+      function createTag(text, negative) {
+        const tag = document.createElement("span");
+        tag.className = "tag" + (negative ? " negative" : "");
+        tag.textContent = text;
+        return tag;
+      }
+
+      function beginEdit(entry) {
+        editingId = entry.id;
+        dateInput.value = entry.date;
+        periodInput.value = entry.period;
+        setExerciseInputForDate(entry.date);
+        form.querySelector('input[name="score"][value="' + entry.score + '"]').checked = true;
+        setSelectedValues("positive", entry.positive);
+        setSelectedValues("negative", entry.negative);
+        document.getElementById("formTitle").textContent = "Edit entry";
+        document.getElementById("submitButton").textContent = "Update entry";
+        document.getElementById("cancelButton").hidden = false;
+        formMessage.textContent = "";
+        form.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function deleteEntry(id) {
+        const entry = entries.find(function (item) { return item.id === id; });
+        if (!entry || !window.confirm("Delete this " + entry.period.toLowerCase() + " entry? This cannot be undone.")) return;
+        const previous = entries;
+        entries = entries.filter(function (item) { return item.id !== id; });
+        if (!saveEntries()) { entries = previous; return; }
+        if (editingId === id) resetForm();
+        renderAll();
+      }
+
+      function renderChart() {
+        const container = document.getElementById("chartContainer");
+        container.replaceChildren();
+        if (!entries.length) {
+          const empty = document.createElement("div");
+          empty.className = "chart-empty";
+          empty.textContent = "Add an entry to see your indicator totals.";
+          container.appendChild(empty);
+          return;
+        }
+
+        const chartEntries = entries.slice().sort(function (a, b) {
+          return a.date.localeCompare(b.date) || (a.period === b.period ? 0 : a.period === "Morning" ? -1 : 1);
+        });
+        const forecastCount = chartEntries.length >= 2 ? 5 : 0;
+        const positiveValues = chartEntries.map(function (entry) { return entry.positive.length; });
+        const negativeValues = chartEntries.map(function (entry) { return entry.negative.length; });
+
+        function projectTrend(values) {
+          if (!forecastCount) return [];
+          const meanX = (values.length - 1) / 2;
+          const meanY = values.reduce(function (sum, value) { return sum + value; }, 0) / values.length;
+          const denominator = values.reduce(function (sum, value, index) {
+            return sum + Math.pow(index - meanX, 2);
+          }, 0);
+          const slope = denominator ? values.reduce(function (sum, value, index) {
+            return sum + (index - meanX) * (value - meanY);
+          }, 0) / denominator : 0;
+          const latest = values[values.length - 1];
+          return Array.from({ length: forecastCount }, function (_, index) {
+            return Math.max(0, Math.min(6, latest + slope * (index + 1)));
+          });
+        }
+
+        const positiveForecast = projectTrend(positiveValues);
+        const negativeForecast = projectTrend(negativeValues);
+        const totalSlots = chartEntries.length + forecastCount;
+        const expanded = chartPanel.classList.contains("is-expanded");
+        const width = expanded
+          ? Math.max(420, container.clientWidth, totalSlots * 56 + 40)
+          : Math.max(420, totalSlots * 84 + 40);
+        const height = expanded ? Math.max(390, Math.min(540, window.innerHeight * .65)) : 318;
+        const top = expanded ? 38 : 28;
+        const baseline = expanded ? height * .43 : 140;
+        const bottom = expanded ? height * .78 : 260;
+        const dateLabelY = bottom + 24;
+        const periodLabelY = bottom + 40;
+        const allCounts = positiveValues.concat(negativeValues, positiveForecast, negativeForecast);
+        const maxCount = Math.max(1, Math.ceil(Math.max.apply(null, allCounts)));
+        const scale = (baseline - top - 14) / maxCount;
+        const step = (width - 40) / totalSlots;
+        const barWidth = Math.min(28, step * .5);
+        const labelEvery = expanded ? Math.max(1, Math.ceil(totalSlots / 8)) : 1;
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "chart");
+        svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+        svg.style.width = width + "px";
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", "One diverging bar per entry with green positive and red negative indicators, blue circles for dates pelvic floor exercise was completed, solid recorded trend lines, and dashed five-entry forecasts.");
+
+        function line(x1, y1, x2, y2, stroke, strokeWidth) {
+          const element = document.createElementNS(svg.namespaceURI, "line");
+          element.setAttribute("x1", x1); element.setAttribute("y1", y1);
+          element.setAttribute("x2", x2); element.setAttribute("y2", y2);
+          element.setAttribute("stroke", stroke); element.setAttribute("stroke-width", strokeWidth);
+          svg.appendChild(element);
+        }
+        function text(x, y, value, attributes) {
+          const element = document.createElementNS(svg.namespaceURI, "text");
+          element.setAttribute("x", x); element.setAttribute("y", y);
+          Object.keys(attributes || {}).forEach(function (key) { element.setAttribute(key, attributes[key]); });
+          element.textContent = value;
+          svg.appendChild(element);
+        }
+
+        const forecastBoundary = 20 + chartEntries.length * step;
+        if (forecastCount) {
+          const forecastBackground = document.createElementNS(svg.namespaceURI, "rect");
+          forecastBackground.setAttribute("x", forecastBoundary);
+          forecastBackground.setAttribute("y", top);
+          forecastBackground.setAttribute("width", width - 12 - forecastBoundary);
+          forecastBackground.setAttribute("height", bottom - top);
+          forecastBackground.setAttribute("fill", "#13222d");
+          svg.appendChild(forecastBackground);
+          text(forecastBoundary + 8, top + 11, "FORECAST", {
+            fill: "#a7b6c1", "font-size": "8", "font-weight": "700", "letter-spacing": "1"
+          });
+        }
+        line(20, top, width - 12, top, "#2a3a47", 1);
+        line(20, baseline, width - 12, baseline, "#758795", 1.2);
+        line(20, bottom, width - 12, bottom, "#2a3a47", 1);
+        if (forecastCount) {
+          const separator = document.createElementNS(svg.namespaceURI, "line");
+          separator.setAttribute("x1", forecastBoundary);
+          separator.setAttribute("y1", top);
+          separator.setAttribute("x2", forecastBoundary);
+          separator.setAttribute("y2", bottom);
+          separator.setAttribute("stroke", "#8293a0");
+          separator.setAttribute("stroke-dasharray", "3 4");
+          svg.appendChild(separator);
+        }
+        text(3, top + 3, String(maxCount), { fill: "#a7b6c1", "font-size": "9" });
+        text(10, baseline + 3, "0", { fill: "#a7b6c1", "font-size": "9" });
+        text(3, bottom + 3, "-" + maxCount, { fill: "#a7b6c1", "font-size": "9" });
+        const positiveTrendPoints = [];
+        const negativeTrendPoints = [];
+        const dayPositions = new Map();
+        chartEntries.forEach(function (entry, index) {
+          const centerX = 20 + (index + .5) * step;
+          const x = centerX - barWidth / 2;
+          const dayPosition = dayPositions.get(entry.date) || { xTotal: 0, count: 0, exercise: "" };
+          dayPosition.xTotal += centerX;
+          dayPosition.count += 1;
+          if (entry.exercise === "yes" || entry.exercise === "no") dayPosition.exercise = entry.exercise;
+          dayPositions.set(entry.date, dayPosition);
+          positiveTrendPoints.push({ x: centerX, y: baseline - entry.positive.length * scale, entry: entry, count: entry.positive.length });
+          negativeTrendPoints.push({ x: centerX, y: baseline + entry.negative.length * scale, entry: entry, count: entry.negative.length });
+          [
+            { label: "Positive PIs", count: entry.positive.length, positive: true, color: "#4eba85", textColor: "#b1f1ce" },
+            { label: "Negative PIs", count: entry.negative.length, positive: false, color: "#e57872", textColor: "#ffb2ac" }
+          ].forEach(function (category) {
+            if (!category.count) return;
+            const magnitude = category.count * scale;
+            const y = category.positive ? baseline - magnitude : baseline;
+            const bar = document.createElementNS(svg.namespaceURI, "rect");
+            bar.setAttribute("x", x);
+            bar.setAttribute("y", y);
+            bar.setAttribute("width", barWidth);
+            bar.setAttribute("height", magnitude);
+            bar.setAttribute("rx", "3");
+            bar.setAttribute("fill", category.color);
+            bar.setAttribute("opacity", "0.9");
+            const title = document.createElementNS(svg.namespaceURI, "title");
+            title.textContent = formatDate(entry.date) + " — " + entry.period + ": " + category.label + ", " + category.count + (category.count === 1 ? " selection" : " selections");
+            bar.appendChild(title);
+            svg.appendChild(bar);
+            text(centerX, category.positive ? y - 5 : y + magnitude + 11, String(category.count), {
+              fill: category.textColor, "font-size": "9", "font-weight": "700", "text-anchor": "middle"
+            });
+          });
+          if (!expanded || index % labelEvery === 0 || index === chartEntries.length - 1) {
+            const displayDate = new Date(Number(entry.date.slice(0, 4)), Number(entry.date.slice(5, 7)) - 1, Number(entry.date.slice(8, 10)))
+              .toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" });
+            text(centerX, dateLabelY, displayDate, {
+              fill: "#58635a", "font-size": expanded ? "7" : "9", "font-weight": "700", "text-anchor": "middle"
+            });
+            text(centerX, periodLabelY, entry.period, {
+              fill: "#a7b6c1", "font-size": expanded ? "7" : "9", "text-anchor": "middle"
+            });
+          }
+        });
+        [
+          { points: positiveTrendPoints, color: "#82e3b2", label: "Positive PIs" },
+          { points: negativeTrendPoints, color: "#ff918a", label: "Negative PIs" }
+        ].forEach(function (trend) {
+          if (trend.points.length > 1) {
+            const path = document.createElementNS(svg.namespaceURI, "polyline");
+            path.setAttribute("points", trend.points.map(function (point) { return point.x + "," + point.y; }).join(" "));
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", trend.color);
+            path.setAttribute("stroke-width", "2");
+            path.setAttribute("stroke-linecap", "round");
+            path.setAttribute("stroke-linejoin", "round");
+            path.setAttribute("opacity", "0.9");
+            svg.appendChild(path);
+          }
+          trend.points.forEach(function (point) {
+            const marker = document.createElementNS(svg.namespaceURI, "circle");
+            marker.setAttribute("cx", point.x);
+            marker.setAttribute("cy", point.y);
+            marker.setAttribute("r", "3");
+            marker.setAttribute("fill", "#111d29");
+            marker.setAttribute("stroke", trend.color);
+            marker.setAttribute("stroke-width", "2");
+            const title = document.createElementNS(svg.namespaceURI, "title");
+            title.textContent = formatDate(point.entry.date) + " — " + point.entry.period + ": " + trend.label + ", " + point.count + (point.count === 1 ? " selection" : " selections");
+            marker.appendChild(title);
+            svg.appendChild(marker);
+          });
+        });
+
+        if (forecastCount) {
+          [
+            { values: positiveForecast, last: positiveTrendPoints[positiveTrendPoints.length - 1], positive: true, color: "#82e3b2", label: "Positive PIs" },
+            { values: negativeForecast, last: negativeTrendPoints[negativeTrendPoints.length - 1], positive: false, color: "#ff918a", label: "Negative PIs" }
+          ].forEach(function (trend) {
+            const forecastPoints = trend.values.map(function (value, index) {
+              return {
+                x: 20 + (chartEntries.length + index + .5) * step,
+                y: baseline + (trend.positive ? -1 : 1) * value * scale,
+                value: value,
+                index: index + 1
+              };
+            });
+            const pathPoints = [{ x: trend.last.x, y: trend.last.y }].concat(forecastPoints);
+            const path = document.createElementNS(svg.namespaceURI, "polyline");
+            path.setAttribute("points", pathPoints.map(function (point) { return point.x + "," + point.y; }).join(" "));
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", trend.color);
+            path.setAttribute("stroke-width", "2");
+            path.setAttribute("stroke-dasharray", "5 4");
+            path.setAttribute("stroke-linecap", "round");
+            path.setAttribute("stroke-linejoin", "round");
+            path.setAttribute("opacity", "0.85");
+            svg.appendChild(path);
+
+            forecastPoints.forEach(function (point) {
+              const marker = document.createElementNS(svg.namespaceURI, "circle");
+              marker.setAttribute("cx", point.x);
+              marker.setAttribute("cy", point.y);
+              marker.setAttribute("r", "3");
+              marker.setAttribute("fill", "#111d29");
+              marker.setAttribute("stroke", trend.color);
+              marker.setAttribute("stroke-width", "2");
+              const title = document.createElementNS(svg.namespaceURI, "title");
+              title.textContent = "Forecast +" + point.index + ": " + trend.label + ", " + point.value.toFixed(1) + " selections (linear projection)";
+              marker.appendChild(title);
+              svg.appendChild(marker);
+              text(point.x, point.y + (trend.positive ? -7 : 12), point.value.toFixed(1), {
+                fill: trend.positive ? "#b1f1ce" : "#ffb2ac", "font-size": "8", "font-weight": "700", "text-anchor": "middle"
+              });
+              if (trend.positive) {
+                text(point.x, dateLabelY, (expanded ? "F" : "+") + point.index, {
+                  fill: "#58635a", "font-size": expanded ? "7" : "9", "font-weight": "700", "text-anchor": "middle"
+                });
+                if (!expanded) {
+                  text(point.x, periodLabelY, "Forecast", {
+                    fill: "#a7b6c1", "font-size": "8", "text-anchor": "middle"
+                  });
+                }
+              }
+            });
+          });
+        }
+        dayPositions.forEach(function (day, date) {
+          if (day.exercise !== "yes") return;
+          const marker = document.createElementNS(svg.namespaceURI, "circle");
+          marker.setAttribute("cx", day.xTotal / day.count);
+          marker.setAttribute("cy", baseline);
+          marker.setAttribute("r", "5");
+          marker.setAttribute("fill", "#6bbef0");
+          marker.setAttribute("stroke", "#0a1119");
+          marker.setAttribute("stroke-width", "1.5");
+          const title = document.createElementNS(svg.namespaceURI, "title");
+          title.textContent = formatDate(date) + ": Pelvic floor exercise completed";
+          marker.appendChild(title);
+          svg.appendChild(marker);
+        });
+        document.getElementById("chartFootnote").textContent = forecastCount
+          ? "Each bar represents a saved entry. Dashed lines project the next 5 entries using a linear trend from saved counts; values are estimates, not medical predictions. A blue circle at zero marks dates with Yes selected; No adds no marker."
+          : "Add at least 2 entries to see a five-entry linear projection. Predictions are simple trend estimates, not medical predictions. A blue circle at zero marks dates with Yes selected; No adds no marker.";
+        container.appendChild(svg);
+        const latestEntryStart = 20 + (chartEntries.length - 1) * step;
+        container.scrollLeft = expanded ? 0 : Math.min(
+          Math.max(0, container.scrollWidth - container.clientWidth),
+          Math.max(0, latestEntryStart - 12)
+        );
+      }
+
+      function setChartExpanded(expanded) {
+        chartPanel.classList.toggle("is-expanded", expanded);
+        document.body.classList.toggle("chart-expanded", expanded);
+        expandChartButton.setAttribute("aria-expanded", String(expanded));
+        expandChartButton.textContent = expanded ? "Collapse chart" : "Expand chart";
+        renderChart();
+        expandChartButton.focus();
+      }
+
+      function renderAll() {
+        renderEntries();
+        renderChart();
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        formMessage.textContent = "";
+        const score = Number(form.querySelector('input[name="score"]:checked') && form.querySelector('input[name="score"]:checked').value);
+        if (!dateInput.value || !Number.isInteger(score) || score < 1 || score > 5) {
+          formMessage.textContent = "Choose a date and EQ score from 1 to 5.";
+          return;
+        }
+        const entry = {
+          id: editingId || (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2)),
+          date: dateInput.value,
+          period: periodInput.value,
+          exercise: exerciseInput.checked ? "yes" : "no",
+          score: score,
+          positive: selectedValues("positive"),
+          negative: selectedValues("negative")
+        };
+        const previous = entries;
+        if (editingId) {
+          entries = entries.map(function (item) { return item.id === editingId ? entry : item; });
+        } else {
+          entries = entries.concat(entry);
+        }
+        entries = entries.map(function (item) {
+          return item.date === entry.date ? Object.assign({}, item, { exercise: entry.exercise }) : item;
+        });
+        if (!saveEntries()) { entries = previous; return; }
+        resetForm();
+        renderAll();
+      });
+
+      document.getElementById("cancelButton").addEventListener("click", resetForm);
+      dateInput.addEventListener("change", function () {
+        setExerciseInputForDate(dateInput.value);
+      });
+      exerciseInput.addEventListener("change", updateExerciseState);
+      expandChartButton.addEventListener("click", function () {
+        setChartExpanded(!chartPanel.classList.contains("is-expanded"));
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && chartPanel.classList.contains("is-expanded")) {
+          setChartExpanded(false);
+        }
+      });
+      createScoreOptions();
+      addCheckboxOptions("positiveOptions", positives, "positive", "");
+      addCheckboxOptions("negativeOptions", negatives, "negative", "negative");
+      dateInput.value = todayLocal();
+      setExerciseInputForDate(dateInput.value);
+      renderAll();
+
+      window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        installAppButton.hidden = false;
+      });
+      installAppButton.addEventListener("click", async function () {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === "accepted") installAppButton.hidden = true;
+        deferredInstallPrompt = null;
+      });
+      window.addEventListener("appinstalled", function () {
+        installAppButton.hidden = true;
+        deferredInstallPrompt = null;
+      });
+      if ("serviceWorker" in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register("./service-worker.js").catch(function (error) {
+          console.error("Service worker registration failed.", error);
+          showPwaNotice("Offline support could not be enabled here. You can still use the app while online.");
+        });
+      } else {
+        showPwaNotice("Install and offline support require this app to be served from a secure HTTPS address.");
+      }
+    }());
+  </script>
+</body>
+</html>
